@@ -136,6 +136,26 @@ label input:focus,label select:focus{border-color:var(--acc)}
 .duo{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .dica{font-size:12px;color:var(--mut);margin:0}
 #toast{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#2a1513;color:#fff;padding:10px 16px;border-radius:12px;font-size:13px;z-index:30;max-width:90%;text-align:center;box-shadow:0 6px 18px rgba(0,0,0,.3)}
+/* Importar fatura */
+.imp-topo{display:flex;flex-direction:column;gap:10px}
+.imp-chk{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--txt);flex-direction:row}
+.imp-chk input{width:20px;height:20px;min-height:0;padding:0;flex:none;accent-color:var(--vinho)}
+.imp{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--lin);align-items:flex-start}
+.imp:last-child{border-bottom:0}
+.imp>input{width:22px;height:22px;margin-top:10px;flex:none;accent-color:var(--vinho)}
+.imp-c{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.imp-c input,.imp-c select{padding:8px 10px;border-radius:10px;border:1px solid var(--lin);background:var(--card2);color:var(--txt);font-size:15px;width:100%;min-height:38px;outline:none}
+.imp-l{display:flex;gap:8px;align-items:center}
+.imp-l select{flex:1;min-width:0}
+.imp-l b{white-space:nowrap;font-size:15px}
+.imp .m{font-size:12px;color:var(--mut)}
+.imp-st{font-size:12px;padding:6px 8px;border-radius:8px}
+.imp-st.ok{background:var(--ok-bg);color:var(--ok)}
+.imp-st.warn{background:var(--warn-bg);color:var(--warn)}
+.imp.off .imp-c{opacity:.55}
+.imp-grupo{font-size:13px;font-weight:700;margin:14px 0 2px;color:var(--mut)}
+details.imp-lanc summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--mut);padding:12px 0 4px}
+.imp-rodape{position:sticky;bottom:calc(-18px - env(safe-area-inset-bottom));background:var(--card);padding:10px 0 calc(4px + env(safe-area-inset-bottom));margin-top:4px;border-top:1px solid var(--lin)}
 </style>
 </head>
 <body>
@@ -183,6 +203,8 @@ label input:focus,label select:focus{border-color:var(--acc)}
 </div>
 <div id="veu" class="hidden"><div class="sheet" id="sheet"></div></div>
 <div id="toast" class="hidden"></div>
+<input type="file" id="imp-arq" class="hidden" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv">
+<script src="importar.js?v=1"></script>
 
 <script>
 'use strict';
@@ -435,6 +457,7 @@ function telaReal() {
   const chip = (v, t) => `<button class="chip ${S.filtro === v ? 'on' : ''}" data-act="filtro" data-v="${v}">${t}</button>`;
   return `<div class="tot"><div><span>Receitas</span><b class="pos">${brl(rec)}</b></div><div><span>Gastos</span><b class="neg">${brl(gas)}</b></div><div><span>Resultado</span><b>${brl(rec - gas)}</b></div></div>
     <div class="chips">${chip('todos', 'Todos')}${chip('Despesa', 'Gastos')}${chip('Receita', 'Receitas')}</div>
+    <button class="btn sec" data-act="importar" style="margin-bottom:12px">Importar fatura do cartão (Excel)</button>
     <div class="card"><h3>Lançamentos <small class="pill">por data de pagamento</small></h3>
       ${L.map(l => itemRow(l, 'lanc')).join('') || '<div class="vazio">Nenhum lançamento neste mês. Toque em + para adicionar.</div>'}
     </div>`;
@@ -456,6 +479,8 @@ function telaCartoes() {
     </div>`;
   }).join('') + (S.data.Cartoes.length ? '' : '<div class="card vazio">Nenhum cartão cadastrado.</div>') +
     `<div class="card"><div class="row"><span class="l"><div class="t">DÉBITO</div><div class="m">Gastos pagos no débito em ${esc(mesLabel(S.mes))}</div></span><span class="val">${brl(faturaDe('DÉBITO', S.mes))}</span></div></div>
+    <button class="btn" data-act="importar">Importar fatura do banco (Excel)</button>
+    <div style="height:10px"></div>
     <button class="btn sec" data-act="editar-cartao" data-id="">+ Adicionar cartão</button>`;
 }
 
@@ -509,6 +534,7 @@ function telaMais() {
       <button class="row" data-act="tema"><span class="l"><div class="t">Modo escuro</div></span><span class="pill">${escuro ? 'Ligado' : 'Desligado'}</span></button>
       <button class="row" data-act="trocar-quem"><span class="l"><div class="t">Quem está usando</div><div class="m">Aparece em cada lançamento</div></span><span class="pill">${esc(LS.get('quem') || '')}</span></button>
       <button class="row" data-act="emails"><span class="l"><div class="t">E-mails dos lembretes de cartão</div><div class="m">${esc(S.data.config.emails || 'Nenhum e-mail configurado')}</div></span><span class="pill">Editar</span></button>
+      <button class="row" data-act="importar"><span class="l"><div class="t">Importar fatura do cartão</div><div class="m">Arquivo Excel da fatura (Itaú e parecidos)</div></span><span class="pill">Abrir</span></button>
       <button class="row" data-act="sync"><span class="l"><div class="t">Sincronizar agora</div></span></button>
       <button class="row" data-act="sair"><span class="l"><div class="t neg">Sair deste aparelho</div></span></button>
     </div>`;
@@ -530,7 +556,7 @@ function abrirSheet(titulo, html) {
   $('sheet').innerHTML = `<h3>${esc(titulo)}<button data-act="fechar" aria-label="Fechar">✕</button></h3>` + html;
   $('veu').classList.remove('hidden');
 }
-function fecharSheet() { $('veu').classList.add('hidden'); $('sheet').innerHTML = ''; S.form = null; }
+function fecharSheet() { $('veu').classList.add('hidden'); $('sheet').innerHTML = ''; S.form = null; S.imp = null; }
 const opts = (lista, sel) => lista.map(o => `<option${o === sel ? ' selected' : ''}>${esc(o)}</option>`).join('');
 function ocupado(btn, sim) { if (btn) { btn.disabled = sim; if (sim) { btn.dataset.t = btn.textContent; btn.textContent = 'Salvando…'; } else if (btn.dataset.t) btn.textContent = btn.dataset.t; } }
 
@@ -799,6 +825,118 @@ function formEmails() {
     <p class="dica">Todo dia às 8h o sistema avisa quando um cartão fecha, vence em 3 dias ou vence no dia.</p><button class="btn">Salvar</button></form>`);
 }
 
+/* ---------- importar fatura (Excel do banco) ---------- */
+function carregarXLSX() {
+  if (window.XLSX) return Promise.resolve();
+  return new Promise((ok, erro) => {
+    const s = document.createElement('script'); s.src = 'xlsx.mini.min.js?v=0185';
+    s.onload = ok; s.onerror = () => erro(new Error('Não consegui carregar o leitor de Excel. Confira a internet e tente de novo.'));
+    document.head.appendChild(s);
+  });
+}
+const memoriaCat = () => { try { return JSON.parse(LS.get('impcat')) || {}; } catch (e) { return {}; } };
+function lembrarCat(bruto, cat) { const m = memoriaCat(), k = Importador.chaveDesc(bruto); if (k) { m[k] = cat; LS.set('impcat', JSON.stringify(m)); } }
+const cartoesImp = () => [...new Set(S.data.Cartoes.map(c => c.Nome).filter(Boolean))];
+async function abrirFatura(arquivo) {
+  if (!arquivo) return;
+  if (!LS.get('key')) return toast('Entre no app primeiro.');
+  toast('Lendo a fatura…');
+  try {
+    const [buf] = await Promise.all([arquivo.arrayBuffer(), carregarXLSX()]);
+    const fatura = Importador.lerFatura(window.XLSX, buf);
+    if (!fatura.itens.length) throw new Error('Não achei gastos nesse arquivo.');
+    try { await api('sync'); } catch (e) {}   // dados mais novos para não lançar duplicado
+    const nomes = cartoesImp();
+    const metodo = nomes.find(n => /ita[uú]/i.test(n)) || nomes[0] || 'CARTÃO ITAÚ';
+    const venc = fatura.vencimento || sugerePagamento(metodo, fatura.itens[0].data);
+    S.imp = { fatura, metodo, venc, proximas: true, edits: {}, nome: arquivo.name || 'fatura' };
+    planejarImp();
+    formImportar();
+  } catch (e) { toast(e.message || 'Não consegui ler esse arquivo.'); }
+}
+function planejarImp() {
+  const I = S.imp;
+  I.plano = Importador.planejar(I.fatura, { metodo: I.metodo, vencimento: I.venc, lancamentos: S.data.Lancamentos, memoria: memoriaCat(), cats: CATS, quem: LS.get('quem') || '' });
+  I.plano.forEach((p, i) => { const e = I.edits[i]; if (e) Object.assign(p, e); });
+}
+function linhaImp(p, i) {
+  const it = p.it, parc = it.pTotal > 1 ? ' · parcela ' + it.pAtual + '/' + it.pTotal + (S.imp.proximas && p.futuras.length && p.status === 'novo' ? ' (+' + p.futuras.length + ' próximas)' : '') : '';
+  const st = p.status === 'lancado' ? `<div class="imp-st ok">Já está no app: ${esc(p.match.desc)} · ${esc(diaMes(p.match.data))} · ${brl(Math.abs(p.match.valor))}</div>`
+    : p.status === 'talvez' ? `<div class="imp-st warn">Parece já lançado: ${esc(p.match.desc)} · ${esc(p.match.metodo || '')} · ${esc(diaMes(p.match.data))}. Marque se for outro gasto.</div>` : '';
+  return `<div class="imp${p.marcado ? '' : ' off'}"><input type="checkbox" data-imp="marcar" data-i="${i}" ${p.marcado ? 'checked' : ''} aria-label="Lançar">
+    <div class="imp-c"><input data-imp="desc" data-i="${i}" value="${esc(p.desc)}" maxlength="80">
+      <div class="imp-l"><select data-imp="cat" data-i="${i}">${opts(CATS.includes(p.cat) ? CATS : CATS.concat([p.cat]), p.cat)}</select><b class="${p.reembolso ? 'pos' : 'neg'}">${p.reembolso ? '+' : '−'} ${brl(Math.abs(it.valor))}</b></div>
+      <div class="m">${esc(dataBR(it.data))}${esc(parc)}${p.reembolso ? ' · estorno' : ''}${p.quem ? ' · ' + esc(p.quem) : ''}</div>${st}</div></div>`;
+}
+function formImportar() {
+  const I = S.imp, F = I.fatura;
+  const idx = I.plano.map((p, i) => i);
+  const ativos = idx.filter(i => I.plano[i].status !== 'lancado'), feitos = idx.filter(i => I.plano[i].status === 'lancado');
+  const nomes = [...new Set(cartoesImp().concat([I.metodo]))];
+  const nNovos = idx.filter(i => I.plano[i].status === 'novo').length, nTalvez = idx.filter(i => I.plano[i].status === 'talvez').length;
+  const pl = (n, um, varios) => n + ' ' + (n === 1 ? um : varios);
+  const aberta = /aberta/i.test(F.titulo || '') || (F.fechamento && F.fechamento > hoje());
+  S.form = { kind: 'imp' };
+  abrirSheet('Importar fatura', `<form id="form-imp" style="display:flex;flex-direction:column;gap:0">
+    <div class="imp-topo">
+      <p class="dica">${esc(F.titulo || I.nome)}${isFinite(F.total) ? ' · total ' + brl(F.total) : ''}. ${F.itens.length} gastos no arquivo: <b>${pl(nNovos, 'novo', 'novos')}</b>${nTalvez ? ', ' + pl(nTalvez, 'parece já lançado', 'parecem já lançados') : ''}${feitos.length ? ', ' + pl(feitos.length, 'já está no app', 'já estão no app') : ''}.</p>
+      ${aberta ? `<p class="dica">Esta fatura ainda está aberta${F.fechamento ? ' (fecha em ' + esc(dataBR(F.fechamento)) + ')' : ''}. Depois do fechamento, importe de novo: o que já entrou não é lançado duas vezes.</p>` : ''}
+      <div class="duo"><label>Cartão<select id="imp-met">${opts(nomes, I.metodo)}</select></label><label>Vencimento<input type="date" id="imp-venc" value="${esc(I.venc)}"></label></div>
+      ${idx.some(i => I.plano[i].it.pTotal > 1) ? `<label class="imp-chk"><input type="checkbox" id="imp-prox" ${I.proximas ? 'checked' : ''}> Criar também as próximas parcelas</label>` : ''}
+      <div class="btns" style="display:flex;gap:8px"><button type="button" class="btn mini sec" data-act="imp-todos" data-v="1">Marcar novos</button><button type="button" class="btn mini sec" data-act="imp-todos" data-v="0">Desmarcar todos</button></div>
+    </div>
+    ${ativos.map(i => linhaImp(I.plano[i], i)).join('') || '<p class="dica" style="margin-top:12px">Tudo desta fatura já está no app.</p>'}
+    ${feitos.length ? `<details class="imp-lanc"><summary>Já estão no app (${feitos.length})</summary>${feitos.map(i => linhaImp(I.plano[i], i)).join('')}</details>` : ''}
+    ${F.ignorados.length ? `<p class="dica" style="margin-top:10px">Fora da importação: ${F.ignorados.map(x => esc(x.desc)).join(', ')} (não são gastos).</p>` : ''}
+    <div class="imp-rodape"><button class="btn" id="imp-salvar"></button></div>
+  </form>`);
+  rodapeImp();
+}
+function rodapeImp() {
+  const I = S.imp; if (!I || !$('imp-salvar')) return;
+  const sel = I.plano.filter(p => p.marcado), tot = r2(sel.reduce((s, p) => s + p.it.valor, 0));
+  const fut = I.proximas ? sel.reduce((s, p) => s + (p.it.pTotal > 1 ? p.futuras.length : 0), 0) : 0;
+  $('imp-salvar').textContent = sel.length ? `Lançar ${sel.length} ${sel.length === 1 ? 'gasto' : 'gastos'} · ${brl(tot)}` : 'Nada marcado';
+  $('imp-salvar').disabled = !sel.length;
+  $('imp-salvar').title = fut ? fut + ' parcelas futuras também' : '';
+}
+function editarImp(el) {
+  const I = S.imp, i = num(el.dataset.i), p = I.plano[i], e = I.edits[i] = I.edits[i] || {};
+  if (el.dataset.imp === 'marcar') { p.marcado = e.marcado = el.checked; el.closest('.imp').classList.toggle('off', !el.checked); }
+  else if (el.dataset.imp === 'desc') p.desc = e.desc = el.value;
+  else if (el.dataset.imp === 'cat') { p.cat = e.cat = el.value; lembrarCat(p.it.bruto, el.value); }
+  rodapeImp();
+}
+async function salvarImportacao(btn) {
+  const I = S.imp, sel = I.plano.filter(p => p.marcado);
+  if (!sel.length) return;
+  if (!I.venc) return toast('Informe o vencimento da fatura.');
+  const ops = Importador.montarOps(I.plano, { metodo: I.metodo, vencimento: I.venc, proximas: I.proximas, quem: LS.get('quem') || '', novoId });
+  ocupado(btn, true);
+  try {
+    for (let k = 0; k < ops.length; k += 250) await api('batch', { ops: ops.slice(k, k + 250) });
+    sel.forEach(p => lembrarCat(p.it.bruto, p.cat));
+    const card = S.data.Cartoes.find(c => c.Nome === I.metodo);
+    S.imp = null; fecharSheet();
+    S.tab = 'cartoes'; S.mes = I.venc.slice(0, 7); if (card) S.faturaAberta[card.ID] = true;
+    render(); window.scrollTo(0, 0);
+    toast(sel.length + (sel.length === 1 ? ' gasto lançado' : ' gastos lançados') + ' na fatura de ' + dataBR(I.venc));
+  } catch (e) { toast(e.message); ocupado(btn, false); try { await api('sync'); planejarImp(); formImportar(); } catch (x) {} }
+}
+// Arquivo enviado pelo "Compartilhar" do Android (o service worker guarda e abre ?importar=1)
+async function faturaCompartilhada() {
+  if (!/[?&]importar=1/.test(location.search) || !LS.get('key')) return;
+  history.replaceState(null, '', location.pathname);
+  if (!('caches' in window)) return;
+  try {
+    const c = await caches.open('fin-compartilhado'), url = new URL('fatura-compartilhada', location.href).href, r = await c.match(url);
+    if (!r) return;
+    const nome = decodeURIComponent(r.headers.get('X-Nome') || 'fatura.xlsx'), blob = await r.blob();
+    await c.delete(url);
+    abrirFatura(new File([blob], nome));
+  } catch (e) { toast('Não consegui abrir o arquivo compartilhado.'); }
+}
+
 /* ---------- eventos ---------- */
 function tema(escuro) { document.documentElement.classList.toggle('dark', escuro); LS.set('tema', escuro ? 'dark' : 'light'); }
 function sair() { LS.del('key'); LS.del('cache'); S.data = VAZIO; mostrar(); }
@@ -855,16 +993,31 @@ document.addEventListener('click', e => {
   else if (a === 'tema') { tema(!document.documentElement.classList.contains('dark')); render(); }
   else if (a === 'trocar-quem') { LS.set('quem', LS.get('quem') === 'Alberto' ? 'Marjory' : 'Alberto'); render(); }
   else if (a === 'emails') formEmails();
+  else if (a === 'importar') { $('imp-arq').value = ''; $('imp-arq').click(); }
+  else if (a === 'imp-todos' && S.imp) { S.imp.plano.forEach((p, i) => { p.marcado = el.dataset.v === '1' ? p.status === 'novo' : false; (S.imp.edits[i] = S.imp.edits[i] || {}).marcado = p.marcado; }); formImportar(); }
   else if (a === 'sair') confirmar('Sair deste aparelho? Será preciso digitar a senha de novo para entrar.', 'Sair', () => { fecharSheet(); sair(); });
 });
 
+document.addEventListener('change', e => {
+  if (e.target.id === 'imp-arq') { const f = e.target.files && e.target.files[0]; if (f) abrirFatura(f); return; }
+  if (!S.imp || !e.target.closest('#form-imp')) return;
+  if (e.target.dataset.imp) return editarImp(e.target);
+  if (e.target.id === 'imp-met') { S.imp.metodo = e.target.value; planejarImp(); formImportar(); }
+  else if (e.target.id === 'imp-venc') { if (e.target.value) { S.imp.venc = e.target.value; planejarImp(); formImportar(); } }
+  else if (e.target.id === 'imp-prox') { S.imp.proximas = e.target.checked; formImportar(); }
+});
 document.addEventListener('input', e => {
+  if (S.imp && e.target.dataset && e.target.dataset.imp === 'desc') return editarImp(e.target);
   if (e.target.id === 'x-cdi') ajustaTeto();
   if (e.target.id === 'm-dest') ajustaMov();
   if (!S.form || !e.target.closest('#form-item')) return;
   if (e.target.id === 'f-d2') S.form.d2manual = true;
   if (e.target.id === 'f-met' || e.target.id === 'f-d1') S.form.d2manual = false;
   ajustaForm();
+});
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.closest('#form-imp')) { e.preventDefault(); e.target.blur(); }
 });
 
 document.addEventListener('submit', async e => {
@@ -875,7 +1028,7 @@ document.addEventListener('submit', async e => {
     if (CONFIG.API_URL.indexOf('script.google.com') === -1) { $('login-erro').textContent = 'O endereço do Apps Script ainda não foi configurado.'; return; }
     LS.set('key', senha); LS.set('quem', document.querySelector('#quem .on').dataset.quem);
     $('btn-entrar').disabled = true; $('btn-entrar').textContent = 'Entrando…'; $('login-erro').textContent = '';
-    try { await api('sync'); $('senha').value = ''; mostrar(); }
+    try { await api('sync'); $('senha').value = ''; mostrar(); faturaCompartilhada(); }
     catch (err) { LS.del('key'); $('login-erro').textContent = err.message; }
     $('btn-entrar').disabled = false; $('btn-entrar').textContent = 'Entrar';
   }
@@ -883,6 +1036,7 @@ document.addEventListener('submit', async e => {
   else if (id === 'form-cartao') salvarCartao(btn);
   else if (id === 'form-caixinha') salvarCaixinha(btn);
   else if (id === 'form-aporte') salvarAporte(btn);
+  else if (id === 'form-imp') salvarImportacao($('imp-salvar'));
   else if (id === 'form-sim') { const v = parseValor($('s-valor').value); if (!v) return toast('Informe o valor.'); S.sim.push({ tipo: S.form.tipo, desc: $('s-desc').value.trim(), valor: v }); LS.set('sim', JSON.stringify(S.sim)); fecharSheet(); render(); }
   else if (id === 'form-emails') { ocupado(btn, true); try { await api('setEmails', { emails: $('e-emails').value.trim() }); fecharSheet(); render(); toast('E-mails atualizados'); } catch (err) { toast(err.message); ocupado(btn, false); } }
 });
@@ -895,7 +1049,7 @@ window.addEventListener('online', () => { if (LS.get('key')) sincronizar(true); 
 /* ---------- início ---------- */
 tema(LS.get('tema') ? LS.get('tema') === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches);
 mostrar();
-if (LS.get('key')) sincronizar(true);
+if (LS.get('key')) { if (/[?&]importar=1/.test(location.search)) faturaCompartilhada(); else sincronizar(true); }
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('service-worker.js').catch(() => {});
 </script>
 </body>
